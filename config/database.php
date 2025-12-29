@@ -58,9 +58,20 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => extension_loaded('pdo_mysql') ? (function () {
+                $options = [];
+                $sslCa = env('MYSQL_ATTR_SSL_CA');
+                if (!empty($sslCa)) {
+                    // Prefer the new Pdo\Mysql::ATTR_SSL_CA constant on PHP 8.5+ to avoid deprecation warnings
+                    if (PHP_VERSION_ID >= 80500 && class_exists('Pdo\\Mysql') && defined('Pdo\\Mysql::ATTR_SSL_CA')) {
+                        $options[constant('Pdo\\Mysql::ATTR_SSL_CA')] = $sslCa;
+                    } elseif (defined('PDO::MYSQL_ATTR_SSL_CA')) {
+                        $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+                    }
+                }
+
+                return array_filter($options);
+            })() : [],
         ],
 
         'pgsql' => [
@@ -123,7 +134,7 @@ return [
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_database_'),
+            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_') . '_database_'),
         ],
 
         'default' => [
